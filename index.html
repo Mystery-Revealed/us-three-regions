@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Three Regions Compare-O-Matic</title>
+<style>
+  :root{
+    --navy:#1B2A4A; --navy-deep:#10203C; --steel:#2E74B5; --green:#2F7D4F;
+    --crimson:#B23A48; --gold:#C9A227; --paper:#F5F7FA; --white:#FFFFFF;
+    --ink:#22283A; --slate:#5B6770;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--paper); color:var(--ink); font-family:'Segoe UI',Verdana,Arial,sans-serif;}
+
+  header{
+    background:linear-gradient(180deg,var(--navy) 0%,var(--navy-deep) 100%);
+    color:#fff; padding:14px 20px; display:flex; align-items:center; justify-content:space-between;
+    gap:14px; flex-wrap:wrap;
+  }
+  header h1{margin:0; font-size:1.25rem;}
+  header .sub{font-size:.76rem; color:#c9d3e6; margin-top:2px; font-weight:400;}
+
+  .switch-wrap{display:flex; align-items:center; gap:10px; font-weight:700; font-size:.9rem;}
+  .switch{
+    position:relative; width:64px; height:34px; background:rgba(255,255,255,.18);
+    border:2px solid rgba(255,255,255,.35); border-radius:999px; cursor:pointer; flex-shrink:0;
+  }
+  .switch .knob{
+    position:absolute; top:2px; left:2px; width:26px; height:26px; border-radius:50%;
+    background:var(--gold); transition:left .25s ease;
+  }
+  .switch.on .knob{left:34px;}
+  .switch.on{background:rgba(201,162,39,.35);}
+
+  .chip-row{
+    display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding:12px 16px;
+    background:var(--white); border-bottom:1px solid #e2e7ef; position:sticky; top:0; z-index:30;
+  }
+  .chip{
+    border:2px solid var(--steel); background:var(--white); color:var(--steel);
+    border-radius:999px; padding:10px 14px; font-size:.82rem; font-weight:700;
+    cursor:pointer; min-height:44px;
+  }
+  .chip.active{background:var(--navy); border-color:var(--navy); color:#fff;}
+
+  main{max-width:1000px; margin:0 auto; padding:18px 16px 40px;}
+
+  #visitedBanner{
+    display:none; background:linear-gradient(90deg, var(--navy), var(--gold), var(--navy));
+    background-size:200% 100%; animation:shimmer 2.5s linear infinite;
+    color:#fff; text-align:center; font-weight:700; padding:12px 16px; border-radius:10px;
+    margin-bottom:16px; font-size:.92rem;
+  }
+  #visitedBanner.show{display:block;}
+  @keyframes shimmer{0%{background-position:0% 0;}100%{background-position:200% 0;}}
+
+  #exploreBoard{ perspective:1400px; }
+  .columns{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:14px;
+    transition:transform .35s ease, opacity .35s ease;
+  }
+  .columns.flipping{transform:rotateY(12deg); opacity:.4;}
+
+  .col{
+    background:var(--white); border-radius:14px; overflow:hidden;
+    box-shadow:0 2px 10px rgba(20,30,55,.08); display:flex; flex-direction:column;
+    transition:opacity .3s ease, transform .3s ease;
+  }
+  .col.stagger-out{opacity:0; transform:translateY(6px);}
+  .col-banner{
+    color:#fff; padding:10px 14px; font-weight:700; display:flex; align-items:center; gap:8px;
+    font-size:.95rem;
+  }
+  .col-icon{font-size:1.15rem;}
+  .col-img{width:100%; height:120px; object-fit:cover; display:block; background:var(--navy); cursor:zoom-in; transition:transform .2s ease;}
+  .col-body{padding:12px 14px 16px; font-size:.92rem; line-height:1.45; cursor:zoom-in; transition:transform .2s ease;}
+  .col.zoomed .col-img, .col.zoomed .col-body{transform:scale(1.035);}
+
+  .col[data-region="ne"] .col-banner{background:var(--steel);}
+  .col[data-region="mid"] .col-banner{background:var(--green);}
+  .col[data-region="south"] .col-banner{background:var(--crimson);}
+
+  @media (max-width:480px){
+    .columns{
+      display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:12px;
+      -webkit-overflow-scrolling:touch;
+    }
+    .col{min-width:88%; scroll-snap-align:center;}
+  }
+
+  /* Quiz Me */
+  #quizBoard{display:none; text-align:center;}
+  #quizBoard.show{display:block;}
+  #exploreBoard.hide{display:none;}
+  .quiz-progress{color:var(--slate); font-size:.85rem; margin-bottom:10px; font-weight:700;}
+  .quiz-score{color:var(--navy); font-weight:700;}
+  .fact-card{
+    background:var(--white); border-radius:16px; padding:26px 22px; max-width:560px; margin:0 auto 20px;
+    box-shadow:0 4px 16px rgba(20,30,55,.1); font-size:1.15rem; font-weight:600; color:var(--navy);
+    min-height:100px; display:flex; align-items:center; justify-content:center;
+  }
+  .region-btn-row{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-bottom:16px;}
+  .region-btn{
+    color:#fff; border:none; border-radius:14px; padding:18px 22px; font-weight:700;
+    font-size:1rem; cursor:pointer; min-width:140px; min-height:60px; transition:transform .12s ease, filter .15s ease;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .region-btn:hover{filter:brightness(1.08);}
+  .region-btn[data-region="ne"]{background:var(--steel);}
+  .region-btn[data-region="mid"]{background:var(--green);}
+  .region-btn[data-region="south"]{background:var(--crimson);}
+  .region-btn.correct-flash{animation:flashGreen .6s ease;}
+  .region-btn.pulse{animation:pulseGold 1s ease infinite;}
+  @keyframes flashGreen{0%,100%{box-shadow:0 0 0 0 rgba(47,125,79,0);}50%{box-shadow:0 0 0 12px rgba(47,125,79,.35);}}
+  @keyframes pulseGold{0%,100%{box-shadow:0 0 0 0 rgba(201,162,39,.6);}50%{box-shadow:0 0 0 14px rgba(201,162,39,0);}}
+  .feedback{
+    max-width:560px; margin:0 auto 16px; padding:14px 18px; border-radius:10px; font-size:.95rem;
+    text-align:left; display:none; line-height:1.4;
+  }
+  .feedback.show{display:block;}
+  .feedback.correct{background:#e8f5ec; border-left:4px solid var(--green); color:#1f4a30;}
+  .feedback.incorrect{background:#fdecee; border-left:4px solid var(--crimson); color:#5a1f26;}
+  #quizNextBtn{
+    background:var(--navy); color:#fff; border:none; border-radius:999px; padding:10px 26px;
+    font-weight:700; cursor:pointer; font-size:.92rem; display:none;
+  }
+  #quizNextBtn.show{display:inline-block;}
+  #quizSummary{display:none; max-width:480px; margin:10px auto 0;}
+  #quizSummary.show{display:block;}
+  #quizSummary .medal{font-size:2.6rem;}
+  #quizSummary h2{color:var(--navy); margin:6px 0;}
+  #quizSummary button{
+    background:var(--gold); color:var(--navy-deep); border:none; border-radius:999px;
+    padding:10px 24px; font-weight:700; cursor:pointer; margin-top:10px;
+  }
+
+  footer{
+    text-align:center; font-size:.75rem; color:var(--slate); padding:18px;
+    border-top:1px solid #e2e7ef; background:var(--white);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Three Regions Compare-O-Matic</h1>
+    <div class="sub">Explore the three colonial regions &middot; then quiz yourself</div>
+  </div>
+  <div class="switch-wrap">
+    <span id="modeLabel">Explore</span>
+    <div class="switch" id="modeSwitch" role="button" tabindex="0" aria-label="Toggle Quiz Me mode"><div class="knob"></div></div>
+  </div>
+</header>
+
+<div class="chip-row" id="chipRow"></div>
+
+<main>
+  <div id="visitedBanner">You just compared 18 things. STAAR asks exactly this. ✨</div>
+
+  <div id="exploreBoard">
+    <div class="columns" id="columns"></div>
+  </div>
+
+  <div id="quizBoard">
+    <div class="quiz-progress">Fact <span id="quizIndex">1</span>/10 &middot; Score: <span class="quiz-score" id="quizScore">0</span>/<span id="quizAttempted">0</span></div>
+    <div class="fact-card" id="factCard"></div>
+    <div class="region-btn-row" id="quizRegionRow"></div>
+    <div class="feedback" id="quizFeedback"></div>
+    <button id="quizNextBtn">Next Fact →</button>
+    <div id="quizSummary">
+      <div class="medal">🏅</div>
+      <h2 id="summaryScore"></h2>
+      <p>Nice work comparing the three regions.</p>
+      <button id="quizRestartBtn">Quiz Me Again</button>
+    </div>
+  </div>
+</main>
+
+<footer>Made for 8th Grade U.S. History &middot; TEKS 8.2B, 8.10B, 8.11A, 8.12A.</footer>
+
+<script>
+const REGIONS = [
+  {id:'ne', name:'New England', color:'#2E74B5', icon:'⚓'},
+  {id:'mid', name:'Middle', color:'#2F7D4F', icon:'🌾'},
+  {id:'south', name:'Southern', color:'#B23A48', icon:'🌿'},
+];
+
+const CATEGORIES = [
+  {id:'geography', label:'Geography', img:'geoEcon'},
+  {id:'climate', label:'Climate', img:'geoEcon'},
+  {id:'economy', label:'Economy', img:'geoEcon'},
+  {id:'religion', label:'Religion', img:'religionLife'},
+  {id:'government', label:'Government', img:'religionLife'},
+  {id:'dailyLife', label:'Daily Life', img:'religionLife'},
+];
+
+const IMAGES = {
+  ne:   { geoEcon:'assets/ne-geo-econ.webp', religionLife:'assets/ne-religion-life.webp' },
+  mid:  { geoEcon:'assets/mid-geo-econ.webp', religionLife:'assets/mid-religion-life.webp' },
+  south:{ geoEcon:'assets/south-geo-econ.webp', religionLife:'assets/south-life.webp' },
+};
+
+const CELLS = {
+  geography: {
+    ne:'Rocky soil and dense forests. Natural harbors point life toward the sea.',
+    mid:'Fertile soil and big rivers — the Hudson and Delaware are watery highways.',
+    south:'Rich soil on flat coastal plains. Wide rivers let ships load at the plantation’s door.',
+  },
+  climate: {
+    ne:'Long, cold winters and a short growing season. (Bonus: the cold slowed the spread of disease.)',
+    mid:'Mild weather — a longer growing season than New England.',
+    south:'Warm nearly year-round — the longest growing season of all three regions.',
+  },
+  economy: {
+    ne:'The sea ruled here: cod fishing, whaling, shipbuilding, and Atlantic trade.',
+    mid:'The "Breadbasket": wheat, corn, and rye — plus artisans and busy port merchants.',
+    south:'Cash crops: tobacco in Virginia and Maryland, rice and indigo in South Carolina and Georgia — grown on plantations using enslaved labor.',
+  },
+  religion: {
+    ne:'Puritans who came to "purify" the church. Strict, church-centered, and intolerant of other faiths.',
+    mid:'The most diverse region: Quakers, Lutherans, Catholics, and Jews — tolerance was the rule.',
+    south:'The Anglican Church (Church of England) dominated.',
+  },
+  government: {
+    ne:'Town meetings — direct democracy, with church leaders holding real power.',
+    mid:'Representative assemblies; more tolerant and diverse voices.',
+    south:'Run largely by wealthy planters — but home to the House of Burgesses (1619), the colonies’ first representative assembly.',
+  },
+  dailyLife: {
+    ne:'Life revolved around church and the town. First public schools — and Harvard — built so everyone could read the Bible.',
+    mid:'A patchwork of peoples: English, Dutch, German, Swedish. Philadelphia grew into the colonies’ biggest city.',
+    south:'A rigid ladder: a few rich planters on top, small farmers in the middle, enslaved people at the bottom — held there by force.',
+  },
+};
+
+const SERIOUS_CATEGORIES = {economy:['south'], dailyLife:['south']};
+
+const QUIZ = [
+  { fact:'Rocky soil and thick forests here. People turned to the sea instead of big farms.', answer:'ne',
+    why:'New England’s rocky soil pushed settlers toward fishing and the sea.' },
+  { fact:'Fertile soil and big rivers made these colonies farming country.', answer:'mid',
+    why:'The Hudson and Delaware rivers gave the Middle Colonies rich farmland and easy transport.' },
+  { fact:'Wide, calm rivers let ships load cargo right at the plantation’s dock.', answer:'south',
+    why:'The South’s flat coastal plains and wide rivers were perfect for shipping cash crops.' },
+  { fact:'Long, cold winters here actually slowed down the spread of disease.', answer:'ne',
+    why:'New England’s cold climate meant a short growing season — but it also slowed disease.' },
+  { fact:'A mild climate gave this region a longer growing season than New England’s.', answer:'mid',
+    why:'The Middle Colonies had milder weather and a longer growing season than New England.' },
+  { fact:'Warm weather nearly all year gave this region the longest growing season of all.', answer:'south',
+    why:'The South’s warm climate meant crops could grow almost year-round.' },
+  { fact:'Cod fishing, whaling, and shipbuilding were the heart of this region’s economy.', answer:'ne',
+    why:'New England’s rocky soil pushed the economy toward the sea — fishing and shipbuilding.' },
+  { fact:'Busy port merchants and skilled artisans helped this farming region prosper.', answer:'mid',
+    why:'Along with wheat, corn, and rye, the Middle Colonies had busy ports and skilled artisans.' },
+  { fact:'Plantations here grew tobacco, rice, and indigo — worked by enslaved people.', answer:'south',
+    why:'Cash crops built the Southern economy, but that wealth came from forced, unpaid labor.', serious:true },
+  { fact:'Settlers here came to "purify" the church, and they were strict about it.', answer:'ne',
+    why:'Puritans wanted a stricter, purer church — and had little patience for other beliefs.' },
+  { fact:'This was the most religiously mixed region — Quakers, Lutherans, Catholics, and Jews all welcome.', answer:'mid',
+    why:'Tolerance was the rule in the Middle Colonies’ diverse religious mix.' },
+  { fact:'One official church, the Church of England, was in charge here.', answer:'south',
+    why:'The Anglican Church (Church of England) was the official, dominant church in the South.' },
+  { fact:'Town meetings gave regular people a direct vote — with church leaders still holding real power.', answer:'ne',
+    why:'New England’s town meetings were direct democracy, but church leaders had major influence.' },
+  { fact:'Representative assemblies here reflected the region’s mix of tolerant, diverse voices.', answer:'mid',
+    why:'The Middle Colonies’ assemblies mirrored their diverse, tolerant population.' },
+  { fact:'Wealthy planters mostly ran this government — but it also held the colonies’ very first representative assembly.', answer:'south',
+    why:'Virginia’s House of Burgesses (1619) was the colonies’ first representative assembly, even though wealthy planters held most power.' },
+  { fact:'The first public schools here were built so everyone could learn to read the Bible.', answer:'ne',
+    why:'New England prized reading the Bible — that’s why it built the first public schools, plus Harvard.' },
+  { fact:'English, Dutch, German, and Swedish neighbors all lived side by side here — and one city grew into the colonies’ biggest.', answer:'mid',
+    why:'The Middle Colonies were a patchwork of peoples, and Philadelphia became the biggest city in the colonies.' },
+  { fact:'Daily life here followed a rigid ladder — rich planters on top, small farmers in the middle, and enslaved people held at the bottom by force.', answer:'south',
+    why:'The Southern social ladder was rigid — enslaved people were kept at the bottom through force, not by nature.', serious:true },
+  { fact:'Beer at breakfast was normal here — even for kids.', answer:'mid',
+    why:'In Dutch New Amsterdam, beer was often safer to drink than the water — even children had it at breakfast.' },
+  { fact:'A person could be fined for celebrating Christmas.', answer:'ne',
+    why:'Puritan New England banned Christmas celebrations as too festive and not biblical.' },
+  { fact:'By 1730, enslaved people were two-thirds of one colony’s population here.', answer:'south',
+    why:'By 1730, enslaved Africans made up about two-thirds of South Carolina’s population.', serious:true },
+  { fact:'Its 1639 Fundamental Orders were America’s first written constitution.', answer:'ne',
+    why:'Connecticut’s Fundamental Orders of 1639 are considered America’s first written constitution.' },
+  { fact:'Called the "Breadbasket" for its wheat, corn, and rye.', answer:'mid',
+    why:'The Middle Colonies’ grain exports earned them the nickname "the Breadbasket."' },
+  { fact:'The Act of Toleration (1649) protected all Christians here.', answer:'south',
+    why:'This was Maryland’s 1649 Act of Toleration — Maryland is a Southern colony, even though its religious tolerance sounds Middle-Colony-style. A classic trap!', serious:true },
+];
+
+let currentCategory = 'geography';
+let visitedCategories = new Set(['geography']);
+let bannerShown = false;
+let quizMode = false;
+let quizDeck = [];
+let quizPos = 0;
+let quizScore = 0;
+let quizAttempted = 0;
+let quizAnswered = false;
+
+const chipRow = document.getElementById('chipRow');
+const columnsEl = document.getElementById('columns');
+
+function buildChips(){
+  CATEGORIES.forEach(cat=>{
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (cat.id===currentCategory ? ' active' : '');
+    btn.textContent = cat.label;
+    btn.dataset.cat = cat.id;
+    btn.addEventListener('click', ()=>selectCategory(cat.id));
+    chipRow.appendChild(btn);
+  });
+}
+
+function buildColumns(){
+  REGIONS.forEach(r=>{
+    const col = document.createElement('div');
+    col.className = 'col';
+    col.dataset.region = r.id;
+    col.innerHTML =
+      '<div class="col-banner"><span class="col-icon">'+r.icon+'</span>'+r.name+'</div>' +
+      '<img class="col-img" alt="">' +
+      '<div class="col-body"></div>';
+    col.addEventListener('click', ()=> col.classList.toggle('zoomed'));
+    columnsEl.appendChild(col);
+  });
+  renderColumns();
+}
+
+function renderColumns(){
+  const cat = CATEGORIES.find(c=>c.id===currentCategory);
+  REGIONS.forEach((r,i)=>{
+    const col = document.querySelector('.col[data-region="'+r.id+'"]');
+    col.classList.add('stagger-out');
+    setTimeout(()=>{
+      const img = col.querySelector('.col-img');
+      img.src = IMAGES[r.id][cat.img];
+      img.alt = r.name + ' ' + cat.label + ' illustration';
+      const body = col.querySelector('.col-body');
+      body.textContent = CELLS[currentCategory][r.id];
+      const serious = (SERIOUS_CATEGORIES[currentCategory]||[]).includes(r.id);
+      body.style.background = serious ? '#f3f0ee' : '';
+      col.classList.remove('zoomed');
+      col.classList.remove('stagger-out');
+    }, i*80 + 90);
+  });
+}
+
+function selectCategory(id){
+  currentCategory = id;
+  document.querySelectorAll('.chip').forEach(c=> c.classList.toggle('active', c.dataset.cat===id));
+  renderColumns();
+  visitedCategories.add(id);
+  if(!bannerShown && visitedCategories.size===6){
+    bannerShown = true;
+    const banner = document.getElementById('visitedBanner');
+    banner.classList.add('show');
+    setTimeout(()=> banner.classList.remove('show'), 6000);
+  }
+}
+
+/* Quiz Me */
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+function buildQuizButtons(){
+  const row = document.getElementById('quizRegionRow');
+  REGIONS.forEach(r=>{
+    const btn = document.createElement('button');
+    btn.className = 'region-btn';
+    btn.dataset.region = r.id;
+    btn.innerHTML = '<span style="font-size:1.3rem">'+r.icon+'</span>'+r.name;
+    btn.addEventListener('click', ()=> answerQuiz(r.id));
+    row.appendChild(btn);
+  });
+}
+
+function startQuiz(){
+  quizDeck = shuffle(QUIZ).slice(0,10);
+  quizPos = 0; quizScore = 0; quizAttempted = 0; quizAnswered = false;
+  document.getElementById('quizSummary').classList.remove('show');
+  document.getElementById('quizBoard').style.display = 'block';
+  showQuizFact();
+}
+
+function showQuizFact(){
+  quizAnswered = false;
+  const item = quizDeck[quizPos];
+  document.getElementById('quizIndex').textContent = quizPos+1;
+  document.getElementById('quizScore').textContent = quizScore;
+  document.getElementById('quizAttempted').textContent = quizAttempted;
+  document.getElementById('factCard').textContent = item.fact;
+  document.getElementById('quizFeedback').className = 'feedback';
+  document.getElementById('quizNextBtn').classList.remove('show');
+  document.querySelectorAll('.region-btn').forEach(b=>{
+    b.classList.remove('correct-flash','pulse');
+    b.disabled = false;
+  });
+}
+
+function answerQuiz(regionId){
+  if(quizAnswered) return;
+  quizAnswered = true;
+  quizAttempted++;
+  const item = quizDeck[quizPos];
+  const correct = regionId === item.answer;
+  if(correct) quizScore++;
+  document.getElementById('quizScore').textContent = quizScore;
+  document.getElementById('quizAttempted').textContent = quizAttempted;
+  document.querySelectorAll('.region-btn').forEach(b=> b.disabled = true);
+
+  const tappedBtn = document.querySelector('.region-btn[data-region="'+regionId+'"]');
+  const correctBtn = document.querySelector('.region-btn[data-region="'+item.answer+'"]');
+  if(correct){
+    tappedBtn.classList.add('correct-flash');
+  } else {
+    correctBtn.classList.add('pulse');
+  }
+
+  const fb = document.getElementById('quizFeedback');
+  fb.textContent = (correct ? '✔ Correct! ' : '✘ Not quite. ') + item.why;
+  fb.classList.add('show', correct ? 'correct' : 'incorrect');
+  if(item.serious) fb.style.borderLeftColor = '#5B6770';
+
+  const nextBtn = document.getElementById('quizNextBtn');
+  nextBtn.classList.add('show');
+  nextBtn.textContent = (quizPos+1 < quizDeck.length) ? 'Next Fact →' : 'See My Score';
+}
+
+document.getElementById('quizNextBtn').addEventListener('click', ()=>{
+  quizPos++;
+  if(quizPos >= quizDeck.length){
+    document.getElementById('quizBoard').querySelectorAll('.quiz-progress,.fact-card,.region-btn-row,.feedback,#quizNextBtn')
+      .forEach(el=> el.style.display='none');
+    document.getElementById('summaryScore').textContent = 'Score: ' + quizScore + '/' + quizDeck.length;
+    document.getElementById('quizSummary').classList.add('show');
+  } else {
+    showQuizFact();
+  }
+});
+
+document.getElementById('quizRestartBtn').addEventListener('click', ()=>{
+  document.getElementById('quizBoard').querySelectorAll('.quiz-progress,.fact-card,.region-btn-row,.feedback,#quizNextBtn')
+    .forEach(el=> el.style.display='');
+  startQuiz();
+});
+
+/* Explore <-> Quiz flip */
+const modeSwitch = document.getElementById('modeSwitch');
+function toggleMode(){
+  quizMode = !quizMode;
+  modeSwitch.classList.toggle('on', quizMode);
+  document.getElementById('modeLabel').textContent = quizMode ? 'Quiz Me' : 'Explore';
+  const explore = document.getElementById('exploreBoard');
+  const quiz = document.getElementById('quizBoard');
+  const active = quizMode ? explore : quiz;
+  const incoming = quizMode ? quiz : explore;
+  active.style.transition = 'transform .2s ease, opacity .2s ease';
+  active.style.transform = 'rotateY(90deg)';
+  active.style.opacity = '0';
+  setTimeout(()=>{
+    active.style.display = 'none';
+    active.style.transform = '';
+    incoming.style.display = 'block';
+    incoming.style.transform = 'rotateY(90deg)';
+    incoming.style.opacity = '0';
+    requestAnimationFrame(()=>{
+      incoming.style.transition = 'transform .2s ease, opacity .2s ease';
+      incoming.style.transform = 'rotateY(0)';
+      incoming.style.opacity = '1';
+    });
+    if(quizMode) startQuiz();
+  }, 200);
+}
+modeSwitch.addEventListener('click', toggleMode);
+modeSwitch.addEventListener('keydown', e=>{
+  if(e.key==='Enter' || e.key===' '){ e.preventDefault(); toggleMode(); }
+});
+
+document.getElementById('quizBoard').style.display = 'none';
+
+buildChips();
+buildColumns();
+buildQuizButtons();
+</script>
+</body>
+</html>
