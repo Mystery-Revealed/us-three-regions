@@ -75,6 +75,7 @@
   }
   .col-icon{font-size:1.15rem;}
   .col-img{width:100%; height:120px; object-fit:cover; display:block; background:var(--navy); cursor:zoom-in; transition:transform .2s ease;}
+  .col-img.map-img{height:200px; object-fit:contain; background:#DCE6F0;}
   .col-body{padding:12px 14px 16px; font-size:.92rem; line-height:1.45; cursor:zoom-in; transition:transform .2s ease;}
   .col.zoomed .col-img, .col.zoomed .col-body{transform:scale(1.035);}
 
@@ -189,7 +190,7 @@ const REGIONS = [
 ];
 
 const CATEGORIES = [
-  {id:'geography', label:'Geography', img:'geoEcon'},
+  {id:'geography', label:'Geography', img:'map'},
   {id:'climate', label:'Climate', img:'geoEcon'},
   {id:'economy', label:'Economy', img:'geoEcon'},
   {id:'religion', label:'Religion', img:'religionLife'},
@@ -198,9 +199,9 @@ const CATEGORIES = [
 ];
 
 const IMAGES = {
-  ne:   { geoEcon:'assets/ne-geo-econ.webp', religionLife:'assets/ne-religion-life.webp' },
-  mid:  { geoEcon:'assets/mid-geo-econ.webp', religionLife:'assets/mid-religion-life.webp' },
-  south:{ geoEcon:'assets/south-geo-econ.webp', religionLife:'assets/south-life.webp' },
+  ne:   { map:'assets/ne-region-map.svg', geoEcon:'assets/ne-geo-econ.webp', religionLife:'assets/ne-religion-life.webp' },
+  mid:  { map:'assets/mid-region-map.svg', geoEcon:'assets/mid-geo-econ.webp', religionLife:'assets/mid-religion-life.webp' },
+  south:{ map:'assets/south-region-map.svg', geoEcon:'assets/south-geo-econ.webp', religionLife:'assets/south-life.webp' },
 };
 
 const CELLS = {
@@ -336,7 +337,10 @@ function renderColumns(){
     setTimeout(()=>{
       const img = col.querySelector('.col-img');
       img.src = IMAGES[r.id][cat.img];
-      img.alt = r.name + ' ' + cat.label + ' illustration';
+      img.classList.toggle('map-img', cat.img === 'map');
+      img.alt = cat.img === 'map'
+        ? 'Map highlighting the ' + r.name + ' colonies on the Atlantic coast'
+        : r.name + ' ' + cat.label + ' illustration';
       const body = col.querySelector('.col-body');
       body.textContent = CELLS[currentCategory][r.id];
       const serious = (SERIOUS_CATEGORIES[currentCategory]||[]).includes(r.id);
